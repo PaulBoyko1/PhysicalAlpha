@@ -10,7 +10,12 @@ from physicalalpha.simulation import mechanical_energy, observe, simulate
 
 def test_undamped_unforced_system_preserves_energy() -> None:
     parameters = OscillatorParameters(mass=1.0, stiffness=4.0, damping=0.0)
-    trajectory = simulate(parameters, State(position=1.0, velocity=0.0), duration=6.0, time_step=0.01)
+    trajectory = simulate(
+        parameters,
+        State(position=1.0, velocity=0.0),
+        duration=6.0,
+        time_step=0.01,
+    )
 
     initial_energy = mechanical_energy(trajectory[0], parameters)
     final_energy = mechanical_energy(trajectory[-1], parameters)
@@ -20,7 +25,12 @@ def test_undamped_unforced_system_preserves_energy() -> None:
 
 def test_damping_reduces_mechanical_energy() -> None:
     parameters = OscillatorParameters(mass=1.0, stiffness=4.0, damping=0.4)
-    trajectory = simulate(parameters, State(position=1.0, velocity=0.0), duration=8.0, time_step=0.01)
+    trajectory = simulate(
+        parameters,
+        State(position=1.0, velocity=0.0),
+        duration=8.0,
+        time_step=0.01,
+    )
 
     assert mechanical_energy(trajectory[-1], parameters) < mechanical_energy(
         trajectory[0], parameters
