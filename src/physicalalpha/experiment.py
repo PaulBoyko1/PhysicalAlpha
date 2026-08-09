@@ -48,6 +48,12 @@ def chronological_split(
     if len(observations) < 6:
         raise ValueError("at least six observations are required for a chronological split")
 
+    previous_time = -1.0
+    for observation in observations:
+        if observation.time <= previous_time:
+            raise ValueError("observations must be strictly chronological")
+        previous_time = observation.time
+
     split_index = int(len(observations) * train_fraction)
     if split_index < 3 or len(observations) - split_index < 2:
         raise ValueError("split does not leave enough observations on both sides")
