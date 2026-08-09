@@ -1,0 +1,143 @@
+"""Numerical simulation and observation helpers."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from math import isfinite, sin
+from random import Random
+
+from physicalalpha.domain import Observation, OscillatorParameters, Sample, State
+
+
+def _require_positive(name: str, value: float) -> None:
+    if not isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be finite and positive")
+
+
+def acceleration(time: float, state: State, parameters: OscillatorParameters) -> float:
+    """Return acceleration implied by the damped, driven oscillator equation."""
+
+    drive = parameters.drive_amplitude * sin(parameters.drive_frequency * time)
+    restoring_force = parameters.stiffness * state.position
+    damping_force = parameters.damping * state.velocity
+    return (drive - restoring_force - damping_force) / parameters.mass
+
+
+def _derivative(
+    time: float,
+    state: State,
+    parameters: OscillatorParameters,
+) -> tuple[float, float]:
+    return state.velocity, acceleration(time, state, parameters)
+
+
+def rk4_step(
+    time: float,
+    state: State,
+    parameters: OscillatorParameters,
+    time_step: float,
+) -> State:
+    """Advance position and velocity by one fourth-order Runge-Kutta step."""
+
+    _require_positive("time_step", time_step)
+    k1_position, k1_velocity = _derivative(time, state, parameters)
+    k2_state = State(
+        position=state.position + 0.5 * time_step * k1_position,
+        velocity=state.velocity + 0.5 * time_step * k1_velocity,
+    )
+    k2_position, k2_velocity = _derivative(time + 0.5 * time_step, k2_state, parameters)
+    k3_state = State(
+        position=state.position + 0.5 * time_step * k2_position,
+        velocity=state.velocity + 0.5 * time_step * k2_velocity,
+    )
+    k3_position, k3_velocity = _derivative(time + 0.5 * time_step, k3_state, parameters)
+    k4_state = State(
+        position=state.position + time_step * k3_position,
+        velocity=state.velocity + time_step * k3_velocity,
+    )
+    k4_position, k4_velocity = _derivative(time + time_step, k4_state, parameters)
+
+    return State(
+        position=state.position
+        + time_step * (k1_position + 2 * k2_position + 2 * k3_position + k4_position) / 6,
+        velocity=state.velocity
+        + time_step * (k1_velocity + 2 * k2_velocity + 2 * k3_velocity + k4_velocity) / 6,
+    )
+
+
+def simulate(
+    parameters: OscillatorParameters,
+    initial_state: State,
+    duration: float,
+    time_step: float,
+) -> tuple[Sample, ...]:
+    """Simulate from time zero through an exact final duration."""
+
+    _require_positive("duration", duration)
+    _require_positive("time_step", time_step)
+
+    time = 0.0
+    state = initial_state
+    samples = [Sample(time=time, position=state.position, velocity=state.velocity)]
+    while time < duration:
+        step = min(time_step, duration - time)
+        state = rk4_step(time, state, parameters, step)
+        time = min(duration, round(time + step, 12))
+        samples.append(Sample(time=time, position=state.position, velocity=state.velocity))
+    return tuple(samples)
+
+
+def observe(
+    trajectory: Sequence[Sample],
+    *,
+    stride: int = 1,
+    noise_std: float = 0.0,
+    seed: int | None = None,
+) -> tuple[Observation, ...]:
+    """Convert simulated states to seeded position observations."""
+
+    if not trajectory:
+        raise ValueError("trajectory cannot be empty")
+    if stride <= 0:
+        raise ValueError("stride must be positive")
+    if not isfinite(noise_std) or noise_std < 0:
+        raise ValueError("noise_std must be finite and non-negative")
+
+    generator = Random(seed)
+    return tuple(
+        Observation(
+            time=sample.time,
+            position=sample.position + generator.gauss(0.0, noise_std),
+        )
+        for sample in trajectory[::stride]
+    )
+
+
+def interpolate_position(trajectory: Sequence[Sample], time: float) -> float:
+    """Linearly interpolate a simulated position at an observed time."""
+
+    if not trajectory:
+        raise ValueError("trajectory cannot be empty")
+    if not isfinite(time):
+        raise ValueError("time must be finite")
+    if time < trajectory[0].time or time > trajectory[-1].time:
+        raise ValueError("time is outside the simulated trajectory")
+
+    if time == trajectory[0].time:
+        return trajectory[0].position
+    for left, right in zip(trajectory, trajectory[1:], strict=True):
+        if time <= right.time:
+            span = right.time - left.time
+            if span == 0:
+                return right.position
+            fraction = (time - left.time) / span
+            return left.position + fraction * (right.position - left.position)
+    return trajectory[-1].position
+
+
+def mechanical_energy(sample: Sample, parameters: OscillatorParameters) -> float:
+    """Return kinetic plus spring potential energy, excluding external work."""
+
+    kinetic = 0.5 * parameters.mass * sample.velocity**2
+    potential = 0.5 * parameters.stiffness * sample.position**2
+    return kinetic + potential
