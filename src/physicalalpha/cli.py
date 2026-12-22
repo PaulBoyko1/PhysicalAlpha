@@ -1,0 +1,73 @@
+"""Command-line entry point for a reproducible PhysicalAlpha experiment."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Sequence
+
+from physicalalpha.domain import OscillatorParameters, State
+from physicalalpha.experiment import run_synthetic_experiment
+from physicalalpha.fitting import ParameterGrid
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Fit a damped oscillator on a chronological training window."
+    )
+    parser.add_argument("--duration", type=float, default=8.0)
+    parser.add_argument("--step", type=float, default=0.02)
+    parser.add_argument("--noise-std", type=float, default=0.01)
+    parser.add_argument("--seed", type=int, default=7)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    args = _parser().parse_args(argv)
+    truth = OscillatorParameters(mass=1.0, stiffness=4.0, damping=0.3)
+    grid = ParameterGrid(
+        stiffnesses=(2.5, 3.0, 3.5, 4.0, 4.5, 5.0),
+        dampings=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5),
+    )
+
+    try:
+        experiment = run_synthetic_experiment(
+            truth=truth,
+            initial_state=State(position=1.0, velocity=0.0),
+            duration=args.duration,
+            simulation_step=args.step,
+            observation_stride=5,
+            noise_std=args.noise_std,
+            seed=args.seed,
+            grid=grid,
+        )
+    except ValueError as error:
+        _parser().error(str(error))
+
+    payload = {
+        "truth": {
+            "stiffness": experiment.truth.stiffness,
+            "damping": experiment.truth.damping,
+        },
+        "fit": {
+            "stiffness": experiment.fit.parameters.stiffness,
+            "damping": experiment.fit.parameters.damping,
+            "training_mse": experiment.fit.training_mse,
+            "training_count": experiment.fit.training_count,
+        },
+        "holdout": {
+            "model_rmse": experiment.holdout.model_rmse,
+            "persistence_rmse": experiment.holdout.persistence_rmse,
+            "model_beats_persistence": experiment.holdout.model_beats_persistence,
+            "count": experiment.holdout.count,
+        },
+        "split": {
+            "training_end": experiment.split.training[-1].time,
+            "holdout_start": experiment.split.holdout[0].time,
+        },
+    }
+    print(json.dumps(payload, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
