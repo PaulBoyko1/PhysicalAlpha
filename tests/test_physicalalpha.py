@@ -86,3 +86,28 @@ def test_split_rejects_time_overlap() -> None:
 
     with pytest.raises(ValueError, match="strictly chronological"):
         chronological_split(observations)
+
+
+@pytest.mark.parametrize(
+    ("duration", "time_step", "expected_times"),
+    (
+        (4e-13, 1e-13, [0.0, 1e-13, 2e-13, 3e-13, 4e-13]),
+        (0.123456789012345, 0.05, [0.0, 0.05, 0.10, 0.123456789012345]),
+        (0.3, 0.1, [0.0, 0.1, 0.2, 0.3]),
+    ),
+)
+def test_simulation_uses_monotone_steps_and_exact_endpoint(
+    duration: float, time_step: float, expected_times: list[float]
+) -> None:
+    trajectory = simulate(
+        OscillatorParameters(mass=1.0, stiffness=4.0, damping=0.0),
+        State(position=1.0, velocity=0.0),
+        duration=duration,
+        time_step=time_step,
+    )
+    times = [sample.time for sample in trajectory]
+    assert len(times) == len(expected_times)
+    assert times == pytest.approx(expected_times, rel=1e-15, abs=0.0)
+    assert times[-1] == duration
+    assert all(left < right for left, right in zip(times, times[1:], strict=False))
+

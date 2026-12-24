@@ -81,9 +81,13 @@ def simulate(
     state = initial_state
     samples = [Sample(time=time, position=state.position, velocity=state.velocity)]
     while time < duration:
-        step = min(time_step, duration - time)
-        state = rk4_step(time, state, parameters, step)
-        time = min(duration, round(time + step, 12))
+        # Derive each sample time from the step index, not cumulative rounded
+        # increments. The last step may be shorter to reach duration exactly.
+        next_time = min(duration, len(samples) * time_step)
+        if next_time <= time:
+            raise ValueError("time_step cannot advance simulation time")
+        state = rk4_step(time, state, parameters, next_time - time)
+        time = next_time
         samples.append(Sample(time=time, position=state.position, velocity=state.velocity))
     return tuple(samples)
 
