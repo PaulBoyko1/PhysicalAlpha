@@ -36,6 +36,14 @@ class SyntheticExperiment:
     holdout: HoldoutMetrics
 
 
+def _validate_chronological(observations: Sequence[Observation], name: str) -> None:
+    previous_time = -1.0
+    for observation in observations:
+        if observation.time <= previous_time:
+            raise ValueError(f"{name} must be strictly chronological")
+        previous_time = observation.time
+
+
 def chronological_split(
     observations: Sequence[Observation],
     *,
@@ -48,11 +56,7 @@ def chronological_split(
     if len(observations) < 6:
         raise ValueError("at least six observations are required for a chronological split")
 
-    previous_time = -1.0
-    for observation in observations:
-        if observation.time <= previous_time:
-            raise ValueError("observations must be strictly chronological")
-        previous_time = observation.time
+    _validate_chronological(observations, "observations")
 
     split_index = int(len(observations) * train_fraction)
     if split_index < 3 or len(observations) - split_index < 2:
@@ -85,6 +89,8 @@ def evaluate_holdout(
 
     if not training or not holdout:
         raise ValueError("training and holdout observations are required")
+    _validate_chronological(training, "training observations")
+    _validate_chronological(holdout, "holdout observations")
     if training[-1].time >= holdout[0].time:
         raise ValueError("holdout observations must occur after training")
 
