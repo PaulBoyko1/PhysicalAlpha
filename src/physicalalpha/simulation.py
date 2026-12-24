@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Sequence
 from math import isfinite, sin
 from random import Random
@@ -114,7 +115,7 @@ def observe(
 
 
 def interpolate_position(trajectory: Sequence[Sample], time: float) -> float:
-    """Linearly interpolate a simulated position at an observed time."""
+    """Interpolate a position in a strictly chronological simulated trajectory."""
 
     if not trajectory:
         raise ValueError("trajectory cannot be empty")
@@ -123,16 +124,14 @@ def interpolate_position(trajectory: Sequence[Sample], time: float) -> float:
     if time < trajectory[0].time or time > trajectory[-1].time:
         raise ValueError("time is outside the simulated trajectory")
 
-    if time == trajectory[0].time:
-        return trajectory[0].position
-    for left, right in zip(trajectory, trajectory[1:], strict=True):
-        if time <= right.time:
-            span = right.time - left.time
-            if span == 0:
-                return right.position
-            fraction = (time - left.time) / span
-            return left.position + fraction * (right.position - left.position)
-    return trajectory[-1].position
+    index = bisect_left(trajectory, time, key=lambda sample: sample.time)
+    right = trajectory[index]
+    if right.time == time:
+        return right.position
+    left = trajectory[index - 1]
+    fraction = (time - left.time) / (right.time - left.time)
+    # A weighted sum avoids overflow when endpoints have opposite signs.
+    return (1 - fraction) * left.position + fraction * right.position
 
 
 def mechanical_energy(sample: Sample, parameters: OscillatorParameters) -> float:
