@@ -30,21 +30,42 @@ def main(argv: Sequence[str] | None = None) -> None:
         dampings=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5),
     )
 
+    initial_state = State(position=1.0, velocity=0.0)
+    observation_stride = 5
+    train_fraction = 0.65
+
     try:
         experiment = run_synthetic_experiment(
             truth=truth,
-            initial_state=State(position=1.0, velocity=0.0),
+            initial_state=initial_state,
             duration=args.duration,
             simulation_step=args.step,
-            observation_stride=5,
+            observation_stride=observation_stride,
             noise_std=args.noise_std,
             seed=args.seed,
             grid=grid,
+            train_fraction=train_fraction,
         )
     except ValueError as error:
         _parser().error(str(error))
 
     payload = {
+        "experiment": {
+            "kind": "synthetic_damped_oscillator",
+            "duration": args.duration,
+            "simulation_step": args.step,
+            "observation_stride": observation_stride,
+            "noise_std": args.noise_std,
+            "seed": args.seed,
+            "train_fraction": train_fraction,
+            "mass": truth.mass,
+            "drive_amplitude": truth.drive_amplitude,
+            "drive_frequency": truth.drive_frequency,
+            "initial_position": initial_state.position,
+            "initial_velocity": initial_state.velocity,
+            "stiffness_candidates": grid.stiffnesses,
+            "damping_candidates": grid.dampings,
+        },
         "truth": {
             "stiffness": experiment.truth.stiffness,
             "damping": experiment.truth.damping,
