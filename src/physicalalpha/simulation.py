@@ -71,11 +71,21 @@ def simulate(
     initial_state: State,
     duration: float,
     time_step: float,
+    *,
+    max_steps: int = 1_000_000,
 ) -> tuple[Sample, ...]:
-    """Simulate from time zero through an exact final duration."""
+    """Simulate through an exact final duration within the integration step budget.
+
+    The returned trajectory contains at most max_steps + 1 samples, including
+    its initial state. Larger educational runs can explicitly raise the budget.
+    """
 
     _require_positive("duration", duration)
     _require_positive("time_step", time_step)
+    if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps <= 0:
+        raise ValueError("max_steps must be a positive integer")
+    if duration > max_steps * time_step:
+        raise ValueError("simulation exceeds max_steps; increase time_step or reduce duration")
 
     time = 0.0
     state = initial_state
