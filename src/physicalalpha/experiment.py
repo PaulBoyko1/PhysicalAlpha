@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import fsum, isfinite, sqrt
 
 from physicalalpha.domain import Observation, OscillatorParameters, State
 from physicalalpha.fitting import FitResult, ParameterGrid, fit_oscillator
+from physicalalpha.metrics import root_mean_squared_error
 from physicalalpha.simulation import interpolate_position, observe, simulate
 
 
@@ -69,28 +69,6 @@ def chronological_split(
     return ChronologicalSplit(training=training, holdout=holdout)
 
 
-def _root_mean_squared_error(actual: Sequence[float], predicted: Sequence[float]) -> float:
-    if not actual or len(actual) != len(predicted):
-        raise ValueError("actual and predicted series must have the same non-zero length")
-    if not all(isfinite(value) for series in (actual, predicted) for value in series):
-        raise ValueError("actual and predicted series must be finite")
-    residuals = [left - right for left, right in zip(actual, predicted, strict=True)]
-    factor = 1.0
-    if not all(isfinite(residual) for residual in residuals):
-        # Opposite, near-limit values may overflow on subtraction even when
-        # the resulting RMSE is representable. Halve before subtracting.
-        residuals = [left / 2 - right / 2 for left, right in zip(actual, predicted, strict=True)]
-        factor = 2.0
-    scale = max(abs(residual) for residual in residuals)
-    if scale == 0:
-        return 0.0
-    relative_mse = fsum((residual / scale) ** 2 for residual in residuals) / len(residuals)
-    result = scale * sqrt(relative_mse) * factor
-    if not isfinite(result):
-        raise ValueError("RMSE is outside the representable floating-point range")
-    return result
-
-
 def evaluate_holdout(
     parameters: OscillatorParameters,
     *,
@@ -116,8 +94,8 @@ def evaluate_holdout(
     persistence_prediction = tuple(training[-1].position for _ in holdout)
 
     return HoldoutMetrics(
-        model_rmse=_root_mean_squared_error(actual, model_prediction),
-        persistence_rmse=_root_mean_squared_error(actual, persistence_prediction),
+        model_rmse=root_mean_squared_error(actual, model_prediction),
+        persistence_rmse=root_mean_squared_error(actual, persistence_prediction),
         count=len(holdout),
     )
 
