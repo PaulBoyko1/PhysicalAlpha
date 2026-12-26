@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from physicalalpha.domain import Observation, OscillatorParameters, State
+from physicalalpha.metrics import root_mean_squared_error
 from physicalalpha.simulation import interpolate_position, simulate
 
 
@@ -60,7 +61,9 @@ def fit_oscillator(
     """Fit only against observations provided by the caller."""
 
     _validate_training_observations(observations)
-    best_result: FitResult | None = None
+    best_parameters: OscillatorParameters | None = None
+    best_rmse = float("inf")
+    actual = tuple(observation.position for observation in observations)
     duration = observations[-1].time
 
     for stiffness in grid.stiffnesses:
@@ -73,19 +76,24 @@ def fit_oscillator(
                 drive_frequency=drive_frequency,
             )
             trajectory = simulate(parameters, initial_state, duration, time_step)
-            squared_error = sum(
-                (interpolate_position(trajectory, observation.time) - observation.position) ** 2
+            predicted = tuple(
+                interpolate_position(trajectory, observation.time)
                 for observation in observations
             )
-            mse = squared_error / len(observations)
-            candidate = FitResult(
-                parameters=parameters,
-                training_mse=mse,
-                training_count=len(observations),
-            )
-            if best_result is None or candidate.training_mse < best_result.training_mse:
-                best_result = candidate
+            rmse = root_mean_squared_error(actual, predicted)
+            # RMSE and MSE have the same ordering, but squaring too early can
+            # underflow to zero or overflow for otherwise distinguishable fits.
+            if rmse < best_rmse:
+                best_parameters = parameters
+                best_rmse = rmse
 
-    if best_result is None:
+    if best_parameters is None:
         raise RuntimeError("parameter grid did not produce a fit")
-    return best_result
+    mse = best_rmse * best_rmse
+    if not isfinite(mse):
+        raise ValueError("training MSE is outside the representable floating-point range")
+    return FitResult(
+        parameters=best_parameters,
+        training_mse=mse,
+        training_count=len(observations),
+    )
