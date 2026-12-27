@@ -35,7 +35,7 @@ Run a deterministic experiment:
 
     physicalalpha --duration 8 --noise-std 0.01 --seed 7
 
-The command prints truth parameters, the selected fit, training error, chronological split boundary, and holdout metrics. Each simulation is limited to one million integration steps by default to prevent accidentally allocating huge trajectories. Use a larger step or shorter duration for oversized CLI requests; the Python simulator accepts an explicit `max_steps` for intentional larger runs.
+The command prints truth parameters, the selected fit, training error, chronological split boundary, and holdout metrics. Fit diagnostics report the number of distinct candidates, exact ties in computed training RMSE, and the runner-up RMSE; these are grid-search diagnostics, not statistical confidence intervals. Each simulation is limited to one million integration steps by default to prevent accidentally allocating huge trajectories. Use a larger step or shorter duration for oversized CLI requests; the Python simulator accepts an explicit `max_steps` for intentional larger runs.
 
 ## Validation
 
