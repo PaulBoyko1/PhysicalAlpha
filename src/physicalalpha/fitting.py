@@ -34,6 +34,11 @@ class FitResult:
     parameters: OscillatorParameters
     training_mse: float
     training_count: int
+    training_rmse: float | None = None
+    runner_up_rmse: float | None = None
+    candidate_count: int = 0
+    tied_best_count: int = 0
+
 
 
 def _validate_training_observations(observations: Sequence[Observation]) -> None:
@@ -63,11 +68,16 @@ def fit_oscillator(
     _validate_training_observations(observations)
     best_parameters: OscillatorParameters | None = None
     best_rmse = float("inf")
+    runner_up_rmse = float("inf")
+    candidate_count = 0
+    tied_best_count = 0
     actual = tuple(observation.position for observation in observations)
     duration = observations[-1].time
 
-    for stiffness in grid.stiffnesses:
-        for damping in grid.dampings:
+    # Repeated values describe the same candidate, not additional evidence.
+    for stiffness in dict.fromkeys(grid.stiffnesses):
+        for damping in dict.fromkeys(grid.dampings):
+            candidate_count += 1
             parameters = OscillatorParameters(
                 mass=mass,
                 stiffness=stiffness,
@@ -84,8 +94,15 @@ def fit_oscillator(
             # RMSE and MSE have the same ordering, but squaring too early can
             # underflow to zero or overflow for otherwise distinguishable fits.
             if rmse < best_rmse:
+                runner_up_rmse = best_rmse
                 best_parameters = parameters
                 best_rmse = rmse
+                tied_best_count = 1
+            elif rmse == best_rmse:
+                tied_best_count += 1
+                runner_up_rmse = best_rmse
+            elif rmse < runner_up_rmse:
+                runner_up_rmse = rmse
 
     if best_parameters is None:
         raise RuntimeError("parameter grid did not produce a fit")
@@ -96,4 +113,8 @@ def fit_oscillator(
         parameters=best_parameters,
         training_mse=mse,
         training_count=len(observations),
+        training_rmse=best_rmse,
+        runner_up_rmse=runner_up_rmse if candidate_count > 1 else None,
+        candidate_count=candidate_count,
+        tied_best_count=tied_best_count,
     )
