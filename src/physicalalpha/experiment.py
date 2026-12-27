@@ -120,6 +120,7 @@ def run_synthetic_experiment(
         stride=observation_stride,
         noise_std=noise_std,
         seed=seed,
+        include_endpoint=True,
     )
     split = chronological_split(observations, train_fraction=train_fraction)
     fit = fit_oscillator(
