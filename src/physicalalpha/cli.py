@@ -55,6 +55,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "duration": args.duration,
             "simulation_step": args.step,
             "observation_stride": observation_stride,
+            "observation_includes_endpoint": True,
             "noise_std": args.noise_std,
             "seed": args.seed,
             "train_fraction": train_fraction,
@@ -85,6 +86,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "split": {
             "training_end": experiment.split.training[-1].time,
             "holdout_start": experiment.split.holdout[0].time,
+            "holdout_end": experiment.split.holdout[-1].time,
         },
     }
     print(json.dumps(payload, indent=2, sort_keys=True))

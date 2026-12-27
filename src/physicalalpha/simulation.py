@@ -108,8 +108,9 @@ def observe(
     stride: int = 1,
     noise_std: float = 0.0,
     seed: int | None = None,
+    include_endpoint: bool = False,
 ) -> tuple[Observation, ...]:
-    """Convert simulated states to seeded position observations."""
+    """Sample every stride-th state, optionally preserving the final time."""
 
     if not trajectory:
         raise ValueError("trajectory cannot be empty")
@@ -119,13 +120,19 @@ def observe(
         raise ValueError("noise_std must be finite and non-negative")
 
     generator = Random(seed)
-    return tuple(
+    observations = [
         Observation(
             time=sample.time,
             position=sample.position + generator.gauss(0.0, noise_std),
         )
         for sample in trajectory[::stride]
-    )
+    ]
+    if include_endpoint and (len(trajectory) - 1) % stride:
+        final = trajectory[-1]
+        observations.append(
+            Observation(time=final.time, position=final.position + generator.gauss(0.0, noise_std))
+        )
+    return tuple(observations)
 
 
 def interpolate_position(trajectory: Sequence[Sample], time: float) -> float:
