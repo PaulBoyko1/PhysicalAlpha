@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections.abc import Sequence
-from math import isfinite, sin
+from math import frexp, isfinite, ldexp, sin
 from random import Random
 
 from physicalalpha.domain import Observation, OscillatorParameters, Sample, State
@@ -155,9 +155,25 @@ def interpolate_position(trajectory: Sequence[Sample], time: float) -> float:
     return (1 - fraction) * left.position + fraction * right.position
 
 
+def _quadratic_energy(coefficient: float, value: float) -> float:
+    """Evaluate coefficient * value ** 2 / 2 without premature overflow."""
+    coefficient_mantissa, coefficient_exponent = frexp(coefficient)
+    value_mantissa, value_exponent = frexp(value)
+    mantissa = 0.5 * coefficient_mantissa * value_mantissa**2
+    return ldexp(mantissa, coefficient_exponent + 2 * value_exponent)
+
+
 def mechanical_energy(sample: Sample, parameters: OscillatorParameters) -> float:
     """Return kinetic plus spring potential energy, excluding external work."""
 
-    kinetic = 0.5 * parameters.mass * sample.velocity**2
-    potential = 0.5 * parameters.stiffness * sample.position**2
-    return kinetic + potential
+    try:
+        kinetic = _quadratic_energy(parameters.mass, sample.velocity)
+        potential = _quadratic_energy(parameters.stiffness, sample.position)
+    except OverflowError as error:
+        raise ValueError(
+            "mechanical energy is outside the representable floating-point range"
+        ) from error
+    energy = kinetic + potential
+    if not isfinite(energy):
+        raise ValueError("mechanical energy is outside the representable floating-point range")
+    return energy
