@@ -19,22 +19,34 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--step", type=float, default=0.02)
     parser.add_argument("--noise-std", type=float, default=0.01)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--truth-stiffness", type=float, default=4.0)
+    parser.add_argument("--truth-damping", type=float, default=0.3)
+    parser.add_argument(
+        "--stiffness-candidates", type=float, nargs="+", default=(2.5, 3.0, 3.5, 4.0, 4.5, 5.0)
+    )
+    parser.add_argument(
+        "--damping-candidates", type=float, nargs="+", default=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5)
+    )
+    parser.add_argument("--observation-stride", type=int, default=5)
+    parser.add_argument("--train-fraction", type=float, default=0.65)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    args = _parser().parse_args(argv)
-    truth = OscillatorParameters(mass=1.0, stiffness=4.0, damping=0.3)
-    grid = ParameterGrid(
-        stiffnesses=(2.5, 3.0, 3.5, 4.0, 4.5, 5.0),
-        dampings=(0.0, 0.1, 0.2, 0.3, 0.4, 0.5),
-    )
-
+    parser = _parser()
+    args = parser.parse_args(argv)
     initial_state = State(position=1.0, velocity=0.0)
-    observation_stride = 5
-    train_fraction = 0.65
+    observation_stride = args.observation_stride
+    train_fraction = args.train_fraction
 
     try:
+        truth = OscillatorParameters(
+            mass=1.0, stiffness=args.truth_stiffness, damping=args.truth_damping
+        )
+        grid = ParameterGrid(
+            stiffnesses=tuple(args.stiffness_candidates),
+            dampings=tuple(args.damping_candidates),
+        )
         experiment = run_synthetic_experiment(
             truth=truth,
             initial_state=initial_state,
@@ -47,7 +59,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             train_fraction=train_fraction,
         )
     except ValueError as error:
-        _parser().error(str(error))
+        parser.error(str(error))
 
     payload = {
         "experiment": {
