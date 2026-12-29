@@ -4,6 +4,7 @@ from physicalalpha.domain import Observation, OscillatorParameters, Sample, Stat
 from physicalalpha.experiment import (
     ChronologicalSplit,
     HoldoutMetrics,
+    HoldoutPoint,
     SyntheticExperiment,
     chronological_split,
     evaluate_holdout,
@@ -16,6 +17,7 @@ __all__ = [
     "ChronologicalSplit",
     "FitResult",
     "HoldoutMetrics",
+    "HoldoutPoint",
     "Observation",
     "OscillatorParameters",
     "ParameterGrid",
