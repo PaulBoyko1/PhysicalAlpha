@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 
 from physicalalpha.domain import OscillatorParameters, State
 from physicalalpha.experiment import run_synthetic_experiment
@@ -29,6 +30,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--observation-stride", type=int, default=5)
     parser.add_argument("--train-fraction", type=float, default=0.65)
+    parser.add_argument(
+        "--include-holdout-series", action="store_true",
+        help="include chronological synthetic observation/model/baseline rows in JSON",
+    )
     return parser
 
 
@@ -57,11 +62,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             seed=args.seed,
             grid=grid,
             train_fraction=train_fraction,
+            include_holdout_series=args.include_holdout_series,
         )
     except ValueError as error:
         parser.error(str(error))
 
-    payload = {
+    payload: dict[str, object] = {
         "experiment": {
             "kind": "synthetic_damped_oscillator",
             "duration": args.duration,
@@ -106,6 +112,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "holdout_end": experiment.split.holdout[-1].time,
         },
     }
+    if args.include_holdout_series:
+        payload["holdout_series"] = [asdict(point) for point in experiment.holdout.series]
     print(json.dumps(payload, indent=2, sort_keys=True))
 
 

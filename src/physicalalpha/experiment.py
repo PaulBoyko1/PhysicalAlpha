@@ -18,10 +18,19 @@ class ChronologicalSplit:
 
 
 @dataclass(frozen=True)
+class HoldoutPoint:
+    time: float
+    observed_position: float
+    simulated_position: float
+    persistence_position: float
+
+
+@dataclass(frozen=True)
 class HoldoutMetrics:
     model_rmse: float
     persistence_rmse: float
     count: int
+    series: tuple[HoldoutPoint, ...] = ()
 
     @property
     def model_beats_persistence(self) -> bool:
@@ -76,6 +85,7 @@ def evaluate_holdout(
     training: Sequence[Observation],
     holdout: Sequence[Observation],
     time_step: float,
+    include_series: bool = False,
 ) -> HoldoutMetrics:
     """Evaluate a fitted model only against post-training observations."""
 
@@ -93,10 +103,21 @@ def evaluate_holdout(
     )
     persistence_prediction = tuple(training[-1].position for _ in holdout)
 
+    series = (
+        tuple(
+            HoldoutPoint(observation.time, observed, simulated, persistence)
+            for observation, observed, simulated, persistence in zip(
+                holdout, actual, model_prediction, persistence_prediction, strict=True
+            )
+        )
+        if include_series
+        else ()
+    )
     return HoldoutMetrics(
         model_rmse=root_mean_squared_error(actual, model_prediction),
         persistence_rmse=root_mean_squared_error(actual, persistence_prediction),
         count=len(holdout),
+        series=series,
     )
 
 
@@ -111,6 +132,7 @@ def run_synthetic_experiment(
     seed: int,
     grid: ParameterGrid,
     train_fraction: float = 0.65,
+    include_holdout_series: bool = False,
 ) -> SyntheticExperiment:
     """Generate, fit, and evaluate a seeded experiment without hidden data access."""
 
@@ -138,5 +160,6 @@ def run_synthetic_experiment(
         training=split.training,
         holdout=split.holdout,
         time_step=simulation_step,
+        include_series=include_holdout_series,
     )
     return SyntheticExperiment(truth=truth, split=split, fit=fit, holdout=holdout)
