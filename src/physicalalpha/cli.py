@@ -90,6 +90,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "training_rmse": experiment.fit.training_rmse,
             "runner_up_rmse": experiment.fit.runner_up_rmse,
             "candidate_count": experiment.fit.candidate_count,
+            "failed_candidate_count": experiment.fit.failed_candidate_count,
             "tied_best_count": experiment.fit.tied_best_count,
             "training_count": experiment.fit.training_count,
         },

@@ -8,7 +8,7 @@ from math import isfinite
 
 from physicalalpha.domain import Observation, OscillatorParameters, State
 from physicalalpha.metrics import root_mean_squared_error
-from physicalalpha.simulation import interpolate_position, simulate
+from physicalalpha.simulation import NumericalSimulationError, interpolate_position, simulate
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ class FitResult:
     runner_up_rmse: float | None = None
     candidate_count: int = 0
     tied_best_count: int = 0
+    failed_candidate_count: int = 0
 
 
 
@@ -71,6 +72,7 @@ def fit_oscillator(
     runner_up_rmse = float("inf")
     candidate_count = 0
     tied_best_count = 0
+    failed_candidate_count = 0
     actual = tuple(observation.position for observation in observations)
     duration = observations[-1].time
 
@@ -85,7 +87,11 @@ def fit_oscillator(
                 drive_amplitude=drive_amplitude,
                 drive_frequency=drive_frequency,
             )
-            trajectory = simulate(parameters, initial_state, duration, time_step)
+            try:
+                trajectory = simulate(parameters, initial_state, duration, time_step)
+            except NumericalSimulationError:
+                failed_candidate_count += 1
+                continue
             predicted = tuple(
                 interpolate_position(trajectory, observation.time)
                 for observation in observations
@@ -105,7 +111,7 @@ def fit_oscillator(
                 runner_up_rmse = rmse
 
     if best_parameters is None:
-        raise RuntimeError("parameter grid did not produce a fit")
+        raise ValueError("no grid candidate produced a finite simulation trajectory")
     mse = best_rmse * best_rmse
     if not isfinite(mse):
         raise ValueError("training MSE is outside the representable floating-point range")
@@ -114,7 +120,8 @@ def fit_oscillator(
         training_mse=mse,
         training_count=len(observations),
         training_rmse=best_rmse,
-        runner_up_rmse=runner_up_rmse if candidate_count > 1 else None,
+        runner_up_rmse=runner_up_rmse if candidate_count - failed_candidate_count > 1 else None,
         candidate_count=candidate_count,
         tied_best_count=tied_best_count,
+        failed_candidate_count=failed_candidate_count,
     )

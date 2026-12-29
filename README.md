@@ -41,7 +41,7 @@ To study a synthetic oscillator whose true parameters are not in the candidate g
 
 The selected candidate must come from the supplied grid, so this remains a synthetic approximation experiment rather than a guarantee of parameter recovery. The reported settings allow the run to be reproduced.
 
-The command prints truth parameters, the selected fit, training error, chronological split boundary, and holdout metrics. Fit diagnostics report the number of distinct candidates, exact ties in computed training RMSE, and the runner-up RMSE; these are grid-search diagnostics, not statistical confidence intervals. Each simulation is limited to one million integration steps by default to prevent accidentally allocating huge trajectories. Use a larger step or shorter duration for oversized CLI requests; the Python simulator accepts an explicit `max_steps` for intentional larger runs.
+The command prints truth parameters, the selected fit, training error, chronological split boundary, and holdout metrics. Fit diagnostics report the number of distinct candidates, exact ties in computed training RMSE, and the runner-up RMSE; these are grid-search diagnostics, not statistical confidence intervals. Candidates whose integration produces nonfinite states are counted separately and excluded from selection; a finite numerical trajectory is not itself proof of accuracy. Each simulation is limited to one million integration steps by default to prevent accidentally allocating huge trajectories. Use a larger step or shorter duration for oversized CLI requests; the Python simulator accepts an explicit `max_steps` for intentional larger runs.
 
 ## Validation
 

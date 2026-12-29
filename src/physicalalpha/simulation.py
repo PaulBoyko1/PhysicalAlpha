@@ -10,6 +10,10 @@ from random import Random
 from physicalalpha.domain import Observation, OscillatorParameters, Sample, State
 
 
+class NumericalSimulationError(ValueError):
+    """The integrator cannot represent a finite trajectory for these inputs."""
+
+
 def _require_positive(name: str, value: float) -> None:
     if not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
@@ -96,7 +100,14 @@ def simulate(
         next_time = min(duration, len(samples) * time_step)
         if next_time <= time:
             raise ValueError("time_step cannot advance simulation time")
-        state = rk4_step(time, state, parameters, next_time - time)
+        try:
+            state = rk4_step(time, state, parameters, next_time - time)
+        except (OverflowError, ValueError) as error:
+            # Inputs and the actual step width have already been validated.
+            # Distinguish a numerical trajectory failure from caller errors.
+            raise NumericalSimulationError(
+                "integration produced a nonfinite state; reduce time_step or revise parameters"
+            ) from error
         time = next_time
         samples.append(Sample(time=time, position=state.position, velocity=state.velocity))
     return tuple(samples)
