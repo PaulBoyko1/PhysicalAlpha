@@ -30,6 +30,14 @@ class ParameterGrid:
 
 
 @dataclass(frozen=True)
+class GridCandidateResult:
+    stiffness: float
+    damping: float
+    training_rmse: float | None
+    status: str
+
+
+@dataclass(frozen=True)
 class FitResult:
     parameters: OscillatorParameters
     training_mse: float
@@ -39,6 +47,7 @@ class FitResult:
     candidate_count: int = 0
     tied_best_count: int = 0
     failed_candidate_count: int = 0
+    candidate_series: tuple[GridCandidateResult, ...] = ()
 
 
 
@@ -63,6 +72,7 @@ def fit_oscillator(
     grid: ParameterGrid,
     drive_amplitude: float = 0.0,
     drive_frequency: float = 0.0,
+    include_candidate_series: bool = False,
 ) -> FitResult:
     """Fit only against observations provided by the caller."""
 
@@ -73,6 +83,7 @@ def fit_oscillator(
     candidate_count = 0
     tied_best_count = 0
     failed_candidate_count = 0
+    candidate_series: list[GridCandidateResult] = []
     actual = tuple(observation.position for observation in observations)
     duration = observations[-1].time
 
@@ -91,12 +102,18 @@ def fit_oscillator(
                 trajectory = simulate(parameters, initial_state, duration, time_step)
             except NumericalSimulationError:
                 failed_candidate_count += 1
+                if include_candidate_series:
+                    candidate_series.append(
+                        GridCandidateResult(stiffness, damping, None, "nonfinite_trajectory")
+                    )
                 continue
             predicted = tuple(
                 interpolate_position(trajectory, observation.time)
                 for observation in observations
             )
             rmse = root_mean_squared_error(actual, predicted)
+            if include_candidate_series:
+                candidate_series.append(GridCandidateResult(stiffness, damping, rmse, "ok"))
             # RMSE and MSE have the same ordering, but squaring too early can
             # underflow to zero or overflow for otherwise distinguishable fits.
             if rmse < best_rmse:
@@ -124,4 +141,5 @@ def fit_oscillator(
         candidate_count=candidate_count,
         tied_best_count=tied_best_count,
         failed_candidate_count=failed_candidate_count,
+        candidate_series=tuple(candidate_series),
     )

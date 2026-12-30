@@ -10,12 +10,13 @@ from physicalalpha.experiment import (
     evaluate_holdout,
     run_synthetic_experiment,
 )
-from physicalalpha.fitting import FitResult, ParameterGrid, fit_oscillator
+from physicalalpha.fitting import FitResult, GridCandidateResult, ParameterGrid, fit_oscillator
 from physicalalpha.simulation import mechanical_energy, observe, rk4_step, simulate
 
 __all__ = [
     "ChronologicalSplit",
     "FitResult",
+    "GridCandidateResult",
     "HoldoutMetrics",
     "HoldoutPoint",
     "Observation",
