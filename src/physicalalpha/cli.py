@@ -34,6 +34,10 @@ def _parser() -> argparse.ArgumentParser:
         "--include-holdout-series", action="store_true",
         help="include chronological synthetic observation/model/baseline rows in JSON",
     )
+    parser.add_argument(
+        "--include-fit-grid", action="store_true",
+        help="include each distinct grid candidate's training error and status in JSON",
+    )
     return parser
 
 
@@ -63,6 +67,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             grid=grid,
             train_fraction=train_fraction,
             include_holdout_series=args.include_holdout_series,
+            include_fit_grid=args.include_fit_grid,
         )
     except ValueError as error:
         parser.error(str(error))
@@ -114,6 +119,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     }
     if args.include_holdout_series:
         payload["holdout_series"] = [asdict(point) for point in experiment.holdout.series]
+    if args.include_fit_grid:
+        payload["fit_grid"] = [asdict(candidate) for candidate in experiment.fit.candidate_series]
     print(json.dumps(payload, indent=2, sort_keys=True))
 
 

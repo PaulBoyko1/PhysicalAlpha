@@ -133,6 +133,7 @@ def run_synthetic_experiment(
     grid: ParameterGrid,
     train_fraction: float = 0.65,
     include_holdout_series: bool = False,
+    include_fit_grid: bool = False,
 ) -> SyntheticExperiment:
     """Generate, fit, and evaluate a seeded experiment without hidden data access."""
 
@@ -153,6 +154,7 @@ def run_synthetic_experiment(
         grid=grid,
         drive_amplitude=truth.drive_amplitude,
         drive_frequency=truth.drive_frequency,
+        include_candidate_series=include_fit_grid,
     )
     holdout = evaluate_holdout(
         fit.parameters,
