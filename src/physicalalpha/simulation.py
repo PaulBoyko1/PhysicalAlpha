@@ -22,7 +22,11 @@ def _require_positive(name: str, value: float) -> None:
 def acceleration(time: float, state: State, parameters: OscillatorParameters) -> float:
     """Return acceleration implied by the damped, driven oscillator equation."""
 
-    drive = parameters.drive_amplitude * sin(parameters.drive_frequency * time)
+    # A zero forcing amplitude contributes exactly zero regardless of phase.
+    # Avoid evaluating a potentially unrepresentable frequency-time product.
+    drive = 0.0
+    if parameters.drive_amplitude != 0.0 and parameters.drive_frequency != 0.0:
+        drive = parameters.drive_amplitude * sin(parameters.drive_frequency * time)
     restoring_force = parameters.stiffness * state.position
     damping_force = parameters.damping * state.velocity
     return (drive - restoring_force - damping_force) / parameters.mass
