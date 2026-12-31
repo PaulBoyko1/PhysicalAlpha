@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from math import isfinite
 
 from physicalalpha.domain import Observation, OscillatorParameters, State
 from physicalalpha.fitting import FitResult, ParameterGrid, fit_oscillator
@@ -134,9 +135,13 @@ def run_synthetic_experiment(
     train_fraction: float = 0.65,
     include_holdout_series: bool = False,
     include_fit_grid: bool = False,
+    fit_step: float | None = None,
 ) -> SyntheticExperiment:
     """Generate, fit, and evaluate a seeded experiment without hidden data access."""
 
+    effective_fit_step = simulation_step if fit_step is None else fit_step
+    if not isfinite(effective_fit_step) or effective_fit_step <= 0:
+        raise ValueError("fit_step must be finite and positive")
     trajectory = simulate(truth, initial_state, duration, simulation_step)
     observations = observe(
         trajectory,
@@ -149,7 +154,7 @@ def run_synthetic_experiment(
     fit = fit_oscillator(
         split.training,
         initial_state=initial_state,
-        time_step=simulation_step,
+        time_step=effective_fit_step,
         mass=truth.mass,
         grid=grid,
         drive_amplitude=truth.drive_amplitude,
@@ -161,7 +166,7 @@ def run_synthetic_experiment(
         initial_state=initial_state,
         training=split.training,
         holdout=split.holdout,
-        time_step=simulation_step,
+        time_step=effective_fit_step,
         include_series=include_holdout_series,
     )
     return SyntheticExperiment(truth=truth, split=split, fit=fit, holdout=holdout)
