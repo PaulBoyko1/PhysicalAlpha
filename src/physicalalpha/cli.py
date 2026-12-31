@@ -26,6 +26,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--truth-stiffness", type=float, default=4.0)
     parser.add_argument("--truth-damping", type=float, default=0.3)
+    parser.add_argument("--mass", type=float, default=1.0, help="known mass of the oscillator")
+    parser.add_argument("--initial-position", type=float, default=1.0)
+    parser.add_argument("--initial-velocity", type=float, default=0.0)
+    parser.add_argument("--drive-amplitude", type=float, default=0.0)
+    parser.add_argument(
+        "--drive-frequency", type=float, default=0.0,
+        help="known angular frequency of sinusoidal forcing (radians/time unit)",
+    )
     parser.add_argument(
         "--stiffness-candidates", type=float, nargs="+", default=(2.5, 3.0, 3.5, 4.0, 4.5, 5.0)
     )
@@ -48,13 +56,14 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> None:
     parser = _parser()
     args = parser.parse_args(argv)
-    initial_state = State(position=1.0, velocity=0.0)
     observation_stride = args.observation_stride
     train_fraction = args.train_fraction
 
     try:
+        initial_state = State(position=args.initial_position, velocity=args.initial_velocity)
         truth = OscillatorParameters(
-            mass=1.0, stiffness=args.truth_stiffness, damping=args.truth_damping
+            mass=args.mass, stiffness=args.truth_stiffness, damping=args.truth_damping,
+            drive_amplitude=args.drive_amplitude, drive_frequency=args.drive_frequency,
         )
         grid = ParameterGrid(
             stiffnesses=tuple(args.stiffness_candidates),
