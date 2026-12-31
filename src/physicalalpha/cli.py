@@ -17,7 +17,11 @@ def _parser() -> argparse.ArgumentParser:
         description="Fit a damped oscillator on a chronological training window."
     )
     parser.add_argument("--duration", type=float, default=8.0)
-    parser.add_argument("--step", type=float, default=0.02)
+    parser.add_argument("--step", type=float, default=0.02, help="synthetic truth integration step")
+    parser.add_argument(
+        "--fit-step", type=float,
+        help="independent fitting and holdout integration step (default: --step)",
+    )
     parser.add_argument("--noise-std", type=float, default=0.01)
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--truth-stiffness", type=float, default=4.0)
@@ -68,6 +72,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             train_fraction=train_fraction,
             include_holdout_series=args.include_holdout_series,
             include_fit_grid=args.include_fit_grid,
+            fit_step=args.fit_step,
         )
     except ValueError as error:
         parser.error(str(error))
@@ -77,6 +82,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "kind": "synthetic_damped_oscillator",
             "duration": args.duration,
             "simulation_step": args.step,
+            "fit_step": args.step if args.fit_step is None else args.fit_step,
             "observation_stride": observation_stride,
             "observation_includes_endpoint": True,
             "noise_std": args.noise_std,
