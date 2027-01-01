@@ -2,7 +2,9 @@ import json
 import subprocess
 import sys
 
-from physicalalpha.domain import OscillatorParameters, State
+import pytest
+
+from physicalalpha.domain import OscillatorParameters, Sample, State
 from physicalalpha.simulation import observe, simulate
 
 
@@ -31,3 +33,18 @@ def test_synthetic_cli_reports_the_actual_requested_holdout_horizon() -> None:
     ))
     assert result["experiment"]["observation_includes_endpoint"] is True
     assert result["split"]["holdout_end"] == result["experiment"]["duration"] == 2.03
+
+
+@pytest.mark.parametrize("stride", [0, -1, True, 1.5])
+def test_observe_requires_positive_integer_stride(stride: int) -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        observe((Sample(0.0, 0.0, 0.0),), stride=stride)
+
+
+@pytest.mark.parametrize("middle_time", [0.0, 3.0])
+def test_observe_rejects_invalid_timestamps_even_when_striding_skips_them(
+    middle_time: float,
+) -> None:
+    samples = (Sample(0.0, 1.0, 0.0), Sample(middle_time, 2.0, 0.0), Sample(2.0, 3.0, 0.0))
+    with pytest.raises(ValueError, match="strictly chronological"):
+        observe(samples, stride=2)

@@ -129,8 +129,15 @@ def observe(
 
     if not trajectory:
         raise ValueError("trajectory cannot be empty")
-    if stride <= 0:
-        raise ValueError("stride must be positive")
+    if isinstance(stride, bool) or not isinstance(stride, int) or stride <= 0:
+        raise ValueError("stride must be positive integer")
+    # Validate the input before striding: a discarded sample can hide a
+    # duplicated or reversed timestamp.
+    if any(
+        trajectory[index - 1].time >= trajectory[index].time
+        for index in range(1, len(trajectory))
+    ):
+        raise ValueError("trajectory must be strictly chronological")
     if not isfinite(noise_std) or noise_std < 0:
         raise ValueError("noise_std must be finite and non-negative")
 
