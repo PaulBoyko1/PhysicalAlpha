@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections.abc import Sequence
-from math import frexp, isfinite, ldexp, sin
+from math import frexp, fsum, isfinite, ldexp, sin
 from random import Random
 
 from physicalalpha.domain import Observation, OscillatorParameters, Sample, State
@@ -40,6 +40,16 @@ def _derivative(
     return state.velocity, acceleration(time, state, parameters)
 
 
+def _rk4_increment(step: float, k1: float, k2: float, k3: float, k4: float) -> float:
+    """Keep the usual arithmetic, but avoid overflow before RK4 normalization."""
+    weighted = step * (k1 + 2 * k2 + 2 * k3 + k4)
+    if isfinite(weighted):
+        return weighted / 6
+    # The weighted average can be finite even when the unnormalized sum or
+    # its product with step is not. Normalize first only in that case.
+    return step * fsum((k1 / 6, k2 / 3, k3 / 3, k4 / 6))
+
+
 def rk4_step(
     time: float,
     state: State,
@@ -68,9 +78,9 @@ def rk4_step(
 
     return State(
         position=state.position
-        + time_step * (k1_position + 2 * k2_position + 2 * k3_position + k4_position) / 6,
+        + _rk4_increment(time_step, k1_position, k2_position, k3_position, k4_position),
         velocity=state.velocity
-        + time_step * (k1_velocity + 2 * k2_velocity + 2 * k3_velocity + k4_velocity) / 6,
+        + _rk4_increment(time_step, k1_velocity, k2_velocity, k3_velocity, k4_velocity),
     )
 
 
