@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from physicalalpha.domain import Observation, OscillatorParameters, State
-from physicalalpha.metrics import root_mean_squared_error
+from physicalalpha.metrics import UnrepresentableRMSE, root_mean_squared_error
 from physicalalpha.simulation import NumericalSimulationError, interpolate_position, simulate
 
 
@@ -111,7 +111,15 @@ def fit_oscillator(
                 interpolate_position(trajectory, observation.time)
                 for observation in observations
             )
-            rmse = root_mean_squared_error(actual, predicted)
+            try:
+                rmse = root_mean_squared_error(actual, predicted)
+            except UnrepresentableRMSE:
+                failed_candidate_count += 1
+                if include_candidate_series:
+                    candidate_series.append(
+                        GridCandidateResult(stiffness, damping, None, "unrepresentable_rmse")
+                    )
+                continue
             if include_candidate_series:
                 candidate_series.append(GridCandidateResult(stiffness, damping, rmse, "ok"))
             # RMSE and MSE have the same ordering, but squaring too early can
@@ -128,7 +136,7 @@ def fit_oscillator(
                 runner_up_rmse = rmse
 
     if best_parameters is None:
-        raise ValueError("no grid candidate produced a finite simulation trajectory")
+        raise ValueError("no grid candidate produced finite trajectory and representable RMSE")
     mse = best_rmse * best_rmse
     if not isfinite(mse):
         raise ValueError("training MSE is outside the representable floating-point range")
