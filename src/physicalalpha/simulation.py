@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections.abc import Sequence
+from fractions import Fraction
 from math import frexp, fsum, isfinite, ldexp, sin
 from random import Random
 
@@ -29,7 +30,20 @@ def acceleration(time: float, state: State, parameters: OscillatorParameters) ->
         drive = parameters.drive_amplitude * sin(parameters.drive_frequency * time)
     restoring_force = parameters.stiffness * state.position
     damping_force = parameters.damping * state.velocity
-    return (drive - restoring_force - damping_force) / parameters.mass
+    net_force = drive - restoring_force - damping_force
+    if isfinite(net_force):
+        return net_force / parameters.mass
+    # Extreme coefficients can overflow the individual forces even when
+    # their net acceleration is finite. Preserve normal floating-point
+    # arithmetic on the fast path; compute the rare fallback exactly.
+    return float(
+        (
+            Fraction(drive)
+            - Fraction(parameters.stiffness) * Fraction(state.position)
+            - Fraction(parameters.damping) * Fraction(state.velocity)
+        )
+        / Fraction(parameters.mass)
+    )
 
 
 def _derivative(
