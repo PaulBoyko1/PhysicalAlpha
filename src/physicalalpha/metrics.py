@@ -6,6 +6,10 @@ from collections.abc import Sequence
 from math import fsum, isfinite, sqrt
 
 
+class UnrepresentableRMSE(ValueError):
+    """A finite residual series has an RMSE beyond floating-point range."""
+
+
 def root_mean_squared_error(actual: Sequence[float], predicted: Sequence[float]) -> float:
     if not actual or len(actual) != len(predicted):
         raise ValueError("actual and predicted series must have the same non-zero length")
@@ -24,6 +28,6 @@ def root_mean_squared_error(actual: Sequence[float], predicted: Sequence[float])
     relative_mse = fsum((residual / scale) ** 2 for residual in residuals) / len(residuals)
     result = scale * sqrt(relative_mse) * factor
     if not isfinite(result):
-        raise ValueError("RMSE is outside the representable floating-point range")
+        raise UnrepresentableRMSE("RMSE is outside the representable floating-point range")
     return result
 
